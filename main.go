@@ -1,28 +1,46 @@
 package main
 
 import (
+	"log"
 	"net/http"
 
+	"example.com/event-app/models"
 	"github.com/gin-gonic/gin"
 )
 
 func main() {
-	var server = gin.Default()
+	server := gin.Default()
 
-	server.GET("/events", getEvents)
-	server.GET("/test", getEvents)
+	api := server.Group("/api")
+	{
+		api.GET("/events", getEvents)
+		api.POST("/events", createEvent)
+	}
 
-	server.Run(":8080")
+	if err := server.Run(":8080"); err != nil {
+		log.Fatal(err)
+	}
 }
 
 func getEvents(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{
-		"message": "Hello World dari event",
-	})
+	events := models.GetAll()
+	c.JSON(http.StatusOK, events)
 }
 
-func getTest(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{
-		"message": "Ini adalah test",
-	})
+func createEvent(c *gin.Context) {
+	var event models.Event
+
+	if err := c.ShouldBindJSON(&event); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": err.Error(),
+		})
+		return
+	}
+
+	event.ID = len(models.GetAll()) + 1
+	event.UserID = 1
+
+	event.Save()
+
+	c.JSON(http.StatusCreated, event)
 }
